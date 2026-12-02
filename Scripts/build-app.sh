@@ -40,6 +40,14 @@ cp "$root/.build/release/WinnerPicker" "$binary"
 # freshly built bundle is launchable even if that mode was already 644.
 chmod 755 "$binary"
 
+# WinnerPickerCore is a static library so this binary is the whole app.
+# A dynamic dependency would not be copied into the bundle and the six
+# installed copies would fail to launch.
+if /usr/bin/otool -L "$binary" | /usr/bin/grep -q 'WinnerPickerCore'; then
+    echo "WinnerPickerCore is linked dynamically. The app bundle would not launch." >&2
+    exit 1
+fi
+
 cp "$root/Resources/Info.plist" "$app/Contents/Info.plist"
 echo -n "APPL????" > "$app/Contents/PkgInfo"
 

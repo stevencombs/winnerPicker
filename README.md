@@ -70,13 +70,17 @@ That setting stays on this machine. Keep running the build as `zsh Scripts/build
 
 ## How to use it
 
-1. Type or paste names into the text box. Separate them with commas. Newlines work too, so a pasted column of names is fine.
-2. Click **Winner**, or press Return.
-3. Watch a five-second shuffle while a drumroll plays. That pause is long enough for color commentary.
-4. The fanfare page reveals the winner with confetti and a brass sting.
-5. Use **Pick Again** for another draw from the same list, or **New Drawing** to edit the names.
+1. Optionally type a prize. It is saved with the list and written into the draw log.
+2. Paste Discord sign-up names into the text box. Commas and new lines both work. Leading `@`, emoji, decorative symbols, and blank lines are stripped. Letters, digits, accented letters, and handle characters such as `_ . - '` stay. The line under the box says what was cleaned, with a few before → after examples. **Tidy names** rewrites the box to that cleaned list.
+3. Duplicates are flagged after cleaning. `Ada Lovelace` and `ada lovelace` are the same person. The wheel uses the first spelling only. **Remove duplicates** drops the extras.
+4. Click **Winner**, or press Return.
+5. Watch a five-second shuffle while a drumroll plays. That pause is long enough for color commentary.
+6. The fanfare page reveals the winner with confetti and a brass sting.
+7. **Pick Again** logs that winner as a no-show and draws someone else. **New Drawing** goes back to the list. **Save Log** writes a Markdown fairness record.
 
-Empty entries and extra commas are ignored.
+The entry list and prize are still there the next time the app opens. **Clear saved list** forgets them. A finished draw log stays available to save until the next giveaway starts.
+
+Empty entries and a trailing comma are ignored.
 
 ### Example
 
@@ -86,21 +90,26 @@ Ada Lovelace, Grace Hopper, Alan Turing, Katherine Johnson, Margaret Hamilton
 
 ## What a draw does
 
-1. Splits the list on commas and newlines, then trims whitespace
-2. Shuffles every name
+1. Splits the list on commas and newlines, then cleans each name and drops duplicate people
+2. Shuffles the remaining names
 3. Cycles through the shuffled names for five seconds, starting fast and slowing down
 4. Pauses on **AND THE WINNER IS**
 5. Reveals one winner, plays the fanfare, and starts confetti
+6. **Save Log** offers `~/Documents/winnerPicker Logs/` (created if needed) and writes the date, prize, winner, no-shows, and entrant count
 
 ## Project layout
 
 ```text
 Package.swift                 Swift package manifest
+Sources/WinnerPickerCore/     Name cleaning, session store, and draw log
 Sources/WinnerPicker/         SwiftUI app source
+Tests/WinnerPickerCoreTests/  Parsing, duplicate, session, and log tests
 Resources/                    App icon, Info.plist, drumroll, and fanfare audio
 Scripts/build-app.sh          Release build, ad-hoc sign, and install
 Scripts/generate_sounds.py    Regenerates the bundled WAV files
 ```
+
+Name cleaning and the draw log do not import SwiftUI. On a Mac, `swift test` runs those checks. The app still installs with `zsh Scripts/build-app.sh --install`.
 
 To rebuild the drumroll and fanfare sounds:
 

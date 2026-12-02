@@ -10,7 +10,7 @@ struct WinnerPickerApp: App {
             ContentView()
         }
         .windowResizability(.contentMinSize)
-        .defaultSize(width: 960, height: 720)
+        .defaultSize(width: 960, height: 800)
         .commands {
             CommandGroup(replacing: .newItem) {}
         }

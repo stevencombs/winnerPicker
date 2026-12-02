@@ -132,8 +132,19 @@ struct FanfareView: View {
             }
             .buttonStyle(GoldButtonStyle())
             .accessibilityLabel("Pick Again")
+            .help("Logs this name as a no-show and draws someone else")
+
+            if model.canSaveDrawLog {
+                Button("Save Log") {
+                    model.saveDrawLog()
+                }
+                .buttonStyle(GhostButtonStyle())
+                .accessibilityLabel("Save draw log")
+                .help("Saves a Markdown log in Documents/winnerPicker Logs")
+            }
         }
         .opacity(phase == .revealed ? 1 : 0)
+        .allowsHitTesting(phase == .revealed)
         .animation(.easeInOut(duration: 0.35), value: phase)
     }
 
