@@ -3,6 +3,8 @@ import PackageDescription
 
 // The Mac app imports SwiftUI and AppKit, so that target is only in the graph
 // on macOS. WinnerPickerCore and its tests stay available everywhere.
+// The tests import Swift Testing, not XCTest, so `swift test` does not need
+// the Xcode app. `swift build --target WinnerPicker` never builds them.
 var targets: [Target] = [
     .target(
         name: "WinnerPickerCore"

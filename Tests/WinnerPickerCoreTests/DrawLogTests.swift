@@ -1,7 +1,8 @@
-import XCTest
+import Foundation
+import Testing
 @testable import WinnerPickerCore
 
-final class DrawLogTests: XCTestCase {
+struct DrawLogTests {
     private let utc = TimeZone(secondsFromGMT: 0)!
 
     private func sampleDate() -> Date {
@@ -17,7 +18,7 @@ final class DrawLogTests: XCTestCase {
         return components.date!
     }
 
-    func testMarkdownRecordsPrizeWinnerNoShowAndEntrantCount() {
+    @Test func testMarkdownRecordsPrizeWinnerNoShowAndEntrantCount() {
         var log = DrawLog()
         log.begin(
             at: sampleDate(),
@@ -28,9 +29,7 @@ final class DrawLogTests: XCTestCase {
         log.recordNoShow("PixelPete64")
         log.recordWinner("SIDChipSally")
 
-        XCTAssertEqual(
-            log.markdown(timeZone: utc),
-            """
+        #expect(log.markdown(timeZone: utc) == """
             # winnerPicker draw
 
             - When: 2026-12-02 22:15 Z
@@ -42,14 +41,13 @@ final class DrawLogTests: XCTestCase {
             - No-show: `PixelPete64`
             - Winner: `SIDChipSally`
 
-            """
-        )
-        XCTAssertEqual(log.suggestedFileName(timeZone: utc), "winnerPicker-2026-12-02-2215.md")
-        XCTAssertFalse(log.suggestedFileName(timeZone: utc).contains("/"))
-        XCTAssertFalse(log.suggestedFileName(timeZone: utc).contains("Users"))
+            """)
+        #expect(log.suggestedFileName(timeZone: utc) == "winnerPicker-2026-12-02-2215.md")
+        #expect(!(log.suggestedFileName(timeZone: utc).contains("/")))
+        #expect(!(log.suggestedFileName(timeZone: utc).contains("Users")))
     }
 
-    func testMultiplePrizesAndUntitledHeadings() {
+    @Test func testMultiplePrizesAndUntitledHeadings() {
         var log = DrawLog()
         log.begin(at: sampleDate(), entrantCount: 8, prizeNames: ["", "Amiga"])
         log.recordWinner("Ada", prizeIndex: 0)
@@ -57,50 +55,50 @@ final class DrawLogTests: XCTestCase {
         log.recordWinner("Alan", prizeIndex: 1)
 
         let markdown = log.markdown(timeZone: utc)
-        XCTAssertTrue(markdown.contains("## Prize 1\n"))
-        XCTAssertTrue(markdown.contains("- Winner: `Ada`"))
-        XCTAssertTrue(markdown.contains("## Amiga\n"))
-        XCTAssertTrue(markdown.contains("- No-show: `Grace`"))
-        XCTAssertTrue(markdown.contains("- Winner: `Alan`"))
-        XCTAssertFalse(markdown.contains("## Prize\n"))
+        #expect(markdown.contains("## Prize 1\n"))
+        #expect(markdown.contains("- Winner: `Ada`"))
+        #expect(markdown.contains("## Amiga\n"))
+        #expect(markdown.contains("- No-show: `Grace`"))
+        #expect(markdown.contains("- Winner: `Alan`"))
+        #expect(!(markdown.contains("## Prize\n")))
     }
 
-    func testPrizeHeadingFlattensNewlines() {
+    @Test func testPrizeHeadingFlattensNewlines() {
         var log = DrawLog()
         log.begin(at: sampleDate(), entrantCount: 1, prizeNames: ["Mystery\nBox"])
         log.recordWinner("Ada")
         let markdown = log.markdown(timeZone: utc)
-        XCTAssertTrue(markdown.contains("## Mystery Box\n"))
-        XCTAssertFalse(markdown.contains("## Mystery\n"))
+        #expect(markdown.contains("## Mystery Box\n"))
+        #expect(!(markdown.contains("## Mystery\n")))
     }
 
-    func testEmptyPrizeListStillHasAHeading() {
+    @Test func testEmptyPrizeListStillHasAHeading() {
         var log = DrawLog()
         log.begin(at: sampleDate(), entrantCount: 1, prizeNames: [])
         log.recordWinner("Ada")
-        XCTAssertTrue(log.markdown(timeZone: utc).contains("## Prize\n"))
-        XCTAssertTrue(log.canExport)
+        #expect(log.markdown(timeZone: utc).contains("## Prize\n"))
+        #expect(log.canExport)
     }
 
-    func testNoShowsNoneWhenEveryoneClaimed() {
+    @Test func testNoShowsNoneWhenEveryoneClaimed() {
         var log = DrawLog()
         log.begin(at: sampleDate(), entrantCount: 3, prizeNames: ["Badge"])
         log.recordWinner("Ada")
-        XCTAssertTrue(log.markdown(timeZone: utc).contains("- No-shows: none"))
-        XCTAssertTrue(log.canExport)
+        #expect(log.markdown(timeZone: utc).contains("- No-shows: none"))
+        #expect(log.canExport)
     }
 
-    func testRedrawClearsTheReplacedWinner() {
+    @Test func testRedrawClearsTheReplacedWinner() {
         var log = DrawLog()
         log.begin(at: sampleDate(), entrantCount: 3, prizeNames: ["Badge"])
         log.recordWinner("Ada")
         log.recordNoShow("Ada")
         log.recordWinner("Grace")
-        XCTAssertEqual(log.prizes[0].noShows, ["Ada"])
-        XCTAssertEqual(log.prizes[0].winner, "Grace")
+        #expect(log.prizes[0].noShows == ["Ada"])
+        #expect(log.prizes[0].winner == "Grace")
     }
 
-    func testSuggestedNameUsesTheRequestedTimeZone() {
+    @Test func testSuggestedNameUsesTheRequestedTimeZone() {
         var log = DrawLog()
         log.begin(
             at: sampleDate(),
@@ -108,14 +106,11 @@ final class DrawLogTests: XCTestCase {
             prizeNames: ["Badge"]
         )
         let eastern = TimeZone(secondsFromGMT: -5 * 60 * 60)!
-        XCTAssertEqual(log.suggestedFileName(timeZone: eastern), "winnerPicker-2026-12-02-1715.md")
-        XCTAssertEqual(
-            DrawLog.timestamp(sampleDate(), timeZone: eastern),
-            "2026-12-02 17:15 -0500"
-        )
+        #expect(log.suggestedFileName(timeZone: eastern) == "winnerPicker-2026-12-02-1715.md")
+        #expect(DrawLog.timestamp(sampleDate(), timeZone: eastern) == "2026-12-02 17:15 -0500")
     }
 
-    func testLogsDirectoryIsCreatedInsideTheGivenDocumentsFolder() throws {
+    @Test func testLogsDirectoryIsCreatedInsideTheGivenDocumentsFolder() throws {
         let fileManager = FileManager()
         let root = fileManager.temporaryDirectory
             .appendingPathComponent("winnerPicker-tests-\(UUID().uuidString)", isDirectory: true)
@@ -123,9 +118,9 @@ final class DrawLogTests: XCTestCase {
         defer { try? fileManager.removeItem(at: root) }
 
         let logs = try DrawLogLocation.makeLogsDirectory(in: root, fileManager: fileManager)
-        XCTAssertEqual(logs.lastPathComponent, "winnerPicker Logs")
-        XCTAssertEqual(DrawLogLocation.folderName, "winnerPicker Logs")
-        XCTAssertTrue(fileManager.fileExists(atPath: logs.path))
-        XCTAssertTrue(logs.standardizedFileURL.path.hasPrefix(root.standardizedFileURL.path))
+        #expect(logs.lastPathComponent == "winnerPicker Logs")
+        #expect(DrawLogLocation.folderName == "winnerPicker Logs")
+        #expect(fileManager.fileExists(atPath: logs.path))
+        #expect(logs.standardizedFileURL.path.hasPrefix(root.standardizedFileURL.path))
     }
 }

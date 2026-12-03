@@ -109,7 +109,7 @@ Scripts/build-app.sh          Release build, ad-hoc sign, and install
 Scripts/generate_sounds.py    Regenerates the bundled WAV files
 ```
 
-Name cleaning and the draw log do not import SwiftUI. On a Mac, `swift test` runs those checks. The app still installs with `zsh Scripts/build-app.sh --install`.
+Name cleaning and the draw log do not import SwiftUI. On a Mac, `swift test` runs those checks with Swift Testing, which ships in the Command Line Tools and does not need XCTest or the Xcode app. The app still installs with `zsh Scripts/build-app.sh --install`. That script builds only the `WinnerPicker` target.
 
 To rebuild the drumroll and fanfare sounds:
 

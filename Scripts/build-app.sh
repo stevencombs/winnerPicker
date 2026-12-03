@@ -27,7 +27,9 @@ for arg in "$@"; do
     esac
 done
 
-swift build -c release
+# App target only. Tests live in a separate Swift Testing target and are not
+# compiled here, so Command Line Tools without XCTest can still install the app.
+swift build -c release --target WinnerPicker
 
 app="$root/dist/retroCombs winnerPicker.app"
 binary="$app/Contents/MacOS/WinnerPicker"
