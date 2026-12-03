@@ -1,26 +1,35 @@
+import Observation
 import SwiftUI
 
-private enum RevealPhase {
+private enum RevealPhase: Equatable {
     case shuffling
     case announcing
     case revealed
 }
 
+/// Shuffle and reveal playback. A class so `withAnimation` can update it
+/// without assigning through the view value, which Swift 6 treats as immutable.
+@MainActor
+@Observable
+private final class RevealModel {
+    var phase: RevealPhase = .shuffling
+    var cyclingName = ""
+    var nameScale = 0.6
+    var nameOpacity = 0.0
+    var glow = 0.0
+    var shuffleTask: Task<Void, Never>?
+}
+
 struct FanfareView: View {
     @Bindable var model: DrawModel
-    @State private var phase: RevealPhase = .shuffling
-    @State private var cyclingName = ""
-    @State private var nameScale = 0.6
-    @State private var nameOpacity = 0.0
-    @State private var glow = 0.0
-    @State private var shuffleTask: Task<Void, Never>?
+    @State private var reveal = RevealModel()
 
     var body: some View {
         ZStack {
             radialGlow
-            SunburstView().opacity(phase == .revealed ? 1 : 0.25)
+            SunburstView().opacity(reveal.phase == .revealed ? 1 : 0.25)
             ConfettiView()
-                .opacity(phase == .revealed ? 1 : 0)
+                .opacity(reveal.phase == .revealed ? 1 : 0)
                 .id(model.drawGeneration)
 
             VStack(spacing: 22) {
@@ -33,7 +42,7 @@ struct FanfareView: View {
         }
         .onAppear(perform: startReveal)
         .onDisappear {
-            shuffleTask?.cancel()
+            reveal.shuffleTask?.cancel()
             FanfareAudio.shared.stop()
         }
         .onChange(of: model.drawGeneration) { _, _ in
@@ -44,7 +53,7 @@ struct FanfareView: View {
     private var radialGlow: some View {
         RadialGradient(
             colors: [
-                Theme.gold.opacity(phase == .revealed ? 0.28 : 0.10),
+                Theme.gold.opacity(reveal.phase == .revealed ? 0.28 : 0.10),
                 Theme.background
             ],
             center: .center,
@@ -52,12 +61,12 @@ struct FanfareView: View {
             endRadius: 520
         )
         .ignoresSafeArea()
-        .animation(.easeInOut(duration: 0.6), value: phase == .revealed)
+        .animation(.easeInOut(duration: 0.6), value: reveal.phase == .revealed)
     }
 
     @ViewBuilder
     private var stageContent: some View {
-        switch phase {
+        switch reveal.phase {
         case .shuffling:
             VStack(spacing: 16) {
                 Text("SHUFFLING THE NAMES")
@@ -65,7 +74,7 @@ struct FanfareView: View {
                     .tracking(4)
                     .foregroundStyle(Theme.gold)
 
-                Text(cyclingName.isEmpty ? "…" : cyclingName)
+                Text(reveal.cyclingName.isEmpty ? "…" : reveal.cyclingName)
                     .font(.system(size: 42, weight: .bold, design: .rounded))
                     .foregroundStyle(Theme.cream)
                     .multilineTextAlignment(.center)
@@ -100,9 +109,9 @@ struct FanfareView: View {
                     .minimumScaleFactor(0.35)
                     .lineLimit(3)
                     .padding(.horizontal, 24)
-                    .scaleEffect(nameScale)
-                    .opacity(nameOpacity)
-                    .shadow(color: Theme.gold.opacity(glow), radius: 30, y: 4)
+                    .scaleEffect(reveal.nameScale)
+                    .opacity(reveal.nameOpacity)
+                    .shadow(color: Theme.gold.opacity(reveal.glow), radius: 30, y: 4)
 
                 Image(systemName: "trophy.fill")
                     .font(.system(size: 44))
@@ -114,7 +123,7 @@ struct FanfareView: View {
                         )
                     )
                     .padding(.top, 8)
-                    .opacity(nameOpacity)
+                    .opacity(reveal.nameOpacity)
             }
         }
     }
@@ -132,27 +141,38 @@ struct FanfareView: View {
             }
             .buttonStyle(GoldButtonStyle())
             .accessibilityLabel("Pick Again")
+            .help("Logs this name as a no-show and draws someone else")
+
+            if model.canSaveDrawLog {
+                Button("Save Log") {
+                    model.saveDrawLog()
+                }
+                .buttonStyle(GhostButtonStyle())
+                .accessibilityLabel("Save draw log")
+                .help("Saves a Markdown log in Documents/winnerPicker Logs")
+            }
         }
-        .opacity(phase == .revealed ? 1 : 0)
-        .animation(.easeInOut(duration: 0.35), value: phase)
+        .opacity(reveal.phase == .revealed ? 1 : 0)
+        .allowsHitTesting(reveal.phase == .revealed)
+        .animation(.easeInOut(duration: 0.35), value: reveal.phase)
     }
 
     private func startReveal() {
-        shuffleTask?.cancel()
+        reveal.shuffleTask?.cancel()
         FanfareAudio.shared.stop()
-        phase = .shuffling
-        cyclingName = model.shuffledNames.first(where: { $0 != model.winner }) ?? model.winner
-        nameScale = 0.6
-        nameOpacity = 0
-        glow = 0
+        reveal.phase = .shuffling
+        reveal.cyclingName = model.shuffledNames.first(where: { $0 != model.winner }) ?? model.winner
+        reveal.nameScale = 0.6
+        reveal.nameOpacity = 0
+        reveal.glow = 0
         FanfareAudio.shared.playDrumroll()
 
-        shuffleTask = Task { @MainActor in
+        reveal.shuffleTask = Task { @MainActor in
             await runShuffle()
             guard !Task.isCancelled else { return }
             FanfareAudio.shared.stop()
             withAnimation(.easeInOut(duration: 0.35)) {
-                phase = .announcing
+                reveal.phase = .announcing
             }
             try? await Task.sleep(for: .milliseconds(1000))
             guard !Task.isCancelled else { return }
@@ -170,7 +190,7 @@ struct FanfareView: View {
 
         while elapsed < duration {
             guard !Task.isCancelled else { return }
-            cyclingName = pool[index % pool.count]
+            reveal.cyclingName = pool[index % pool.count]
 
             let progress = min(elapsed / duration, 1)
             let eased = progress * progress * progress
@@ -189,12 +209,12 @@ struct FanfareView: View {
     }
 
     private func revealWinner() {
-        phase = .revealed
+        reveal.phase = .revealed
         FanfareAudio.shared.playFanfare()
         withAnimation(.spring(response: 0.55, dampingFraction: 0.68)) {
-            nameScale = 1
-            nameOpacity = 1
-            glow = 0.55
+            reveal.nameScale = 1
+            reveal.nameOpacity = 1
+            reveal.glow = 0.55
         }
     }
 }
